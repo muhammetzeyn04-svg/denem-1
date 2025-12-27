@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matematik Oyunu</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:linear-gradient(#e3f2fd,#e8f5e9);
+  text-align:center;
+}
+.hidden{display:none}
+.card{
+  background:#fff;
+  margin:14px;
+  padding:16px;
+  border-radius:16px;
+  box-shadow:0 4px 10px rgba(0,0,0,.15);
+}
+button{
+  padding:14px 18px;
+  font-size:18px;
+  margin:6px;
+  border:none;
+  border-radius:14px;
+  background:#4caf50;
+  color:#fff;
+  cursor:pointer;
+}
+button:hover{opacity:.9}
+input{
+  font-size:22px;
+  padding:8px;
+  border-radius:10px;
+  width:120px;
+  text-align:center;
+}
+#timer{
+  font-size:20px;
+  color:#d32f2f;
+}
+canvas{max-width:100%}
+</style>
+</head>
+
+<body>
+
+<h1>🧠 Matematik Oyunu</h1>
+
+<!-- SESLER -->
+<audio id="okSound" src="https://cdn.pixabay.com/audio/2022/03/15/audio_64b6c0bfc0.mp3"></audio>
+<audio id="badSound" src="https://cdn.pixabay.com/audio/2022/03/10/audio_87b6a60c42.mp3"></audio>
+<audio id="bgMusic" loop>
+  <source src="https://cdn.pixabay.com/audio/2022/10/25/audio_946b6f61b4.mp3" type="audio/mpeg">
+</audio>
+
+<!-- PROFİL -->
+<div id="profiles" class="card">
+  <h2>👨‍👩‍👧 Kim oynuyor?</h2>
+  <button onclick="selectProfile('p1')">👦 Çocuk 1</button>
+  <button onclick="selectProfile('p2')">👧 Çocuk 2</button>
+  <button onclick="selectProfile('p3')">🧒 Çocuk 3</button>
+</div>
+
+<!-- MENÜ -->
+<div id="menu" class="card hidden">
+  <h2 id="info"></h2>
+  <button onclick="startGame('addsub')">➕➖ Toplama / Çıkarma</button>
+  <button onclick="startGame('muldiv')">✖️➗ Çarpma / Bölme</button>
+  <button onclick="startGame('mix')">🔀 Karışık</button>
+</div>
+
+<!-- OYUN -->
+<div id="game" class="card hidden">
+  <div id="timer">25</div>
+  <h1 id="question"></h1>
+  <input id="answer" type="number" inputmode="numeric">
+  <br><br>
+  <button onclick="checkAnswer()">Kontrol Et</button>
+  <p id="feedback"></p>
+</div>
+
+<!-- BİTİŞ -->
+<div id="finish" class="card hidden">
+  <h1>🎉 Tebrikler!</h1>
+  <p>Seviye tamamlandı</p>
+  <canvas id="chart" height="150"></canvas>
+  <br>
+  <button onclick="backToMenu()">Menüye Dön</button>
+</div>
+
+<script>
+/* ---------------- SES GARANTİ ---------------- */
+let musicStarted=false;
+document.addEventListener("click",()=>{
+  if(!musicStarted){
+    const m=document.getElementById("bgMusic");
+    m.volume=0.3;
+    m.play().then(()=>musicStarted=true).catch(()=>{});
+  }
+},{once:true});
+
+/* ---------------- DEĞİŞKENLER ---------------- */
+let profile="", mode="";
+let a,b,op,correctAnswer;
+let time=25, timer;
+let score=0, level=1, correctCount=0;
+let history=[];
+
+/* ---------------- PROFİL ---------------- */
+function selectProfile(p){
+  profile=p;
+  loadData();
+  show("menu");
+  updateInfo();
+}
+
+/* ---------------- MENÜ ---------------- */
+function updateInfo(){
+  document.getElementById("info").innerText=
+    `🏆 ${score} Puan | Seviye ${level}`;
+}
+
+/* ---------------- OYUN ---------------- */
+function startGame(m){
+  mode=m;
+  correctCount=0;
+  history=[];
+  show("game");
+  newQuestion();
+}
+
+function newQuestion(){
+  clearInterval(timer);
+  time=25;
+  document.getElementById("timer").innerText=time;
+
+  timer=setInterval(()=>{
+    time--;
+    document.getElementById("timer").innerText=time;
+    if(time<=0){
+      record(false);
+      newQuestion();
+    }
+  },1000);
+
+  document.getElementById("feedback").innerText="";
+  document.getElementById("answer").value="";
+
+  let currentMode=mode;
+  if(mode==="mix"){
+    currentMode=Math.random()<0.5?"addsub":"muldiv";
+  }
+
+  if(currentMode==="addsub"){
+    op=Math.random()<0.5?"+":"-";
+    a=rand(10,99);
+    b=rand(10,99);
+    if(op==="-" && b>a)[a,b]=[b,a];
+    correctAnswer=op==="+"?a+b:a-b;
+  }else{
+    op=Math.random()<0.5?"*":"/";
+    a=rand(1,10);
+    b=rand(1,10);
+    if(op==="/"){ a=a*b; correctAnswer=a/b; }
+    else correctAnswer=a*b;
+  }
+
+  document.getElementById("question").innerText=`${a} ${op} ${b}`;
+}
+
+function checkAnswer(){
+  let val=Number(document.getElementById("answer").value);
+  if(val===correctAnswer){
+    document.getElementById("okSound").play().catch(()=>{});
+    score+=10;
+    correctCount++;
+    record(true);
+    if(correctCount>=10){ finishLevel(); return; }
+    newQuestion();
+  }else{
+    document.getElementById("badSound").play().catch(()=>{});
+    document.getElementById("feedback").innerText="❌ Yanlış";
+    record(false);
+  }
+  saveData();
+}
+
+/* ---------------- BİTİŞ ---------------- */
+function finishLevel(){
+  clearInterval(timer);
+  level++;
+  saveData();
+  show("finish");
+  drawChart();
+}
+
+function backToMenu(){
+  show("menu");
+  updateInfo();
+}
+
+/* ---------------- GRAFİK ---------------- */
+function record(v){
+  history.push(v?1:0);
+  if(history.length>20)history.shift();
+}
+function drawChart(){
+  let c=document.getElementById("chart");
+  let ctx=c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+  let w=c.width/history.length;
+  history.forEach((v,i)=>{
+    ctx.fillStyle=v?"#4caf50":"#e53935";
+    ctx.fillRect(i*w,c.height-(v?120:60),w-4,v?120:60);
+  });
+}
+
+/* ---------------- KAYIT ---------------- */
+function saveData(){
+  localStorage.setItem(profile+"_score",score);
+  localStorage.setItem(profile+"_level",level);
+}
+function loadData(){
+  score=Number(localStorage.getItem(profile+"_score"))||0;
+  level=Number(localStorage.getItem(profile+"_level"))||1;
+}
+
+/* ---------------- YARDIMCI ---------------- */
+function show(id){
+  ["profiles","menu","game","finish"].forEach(x=>{
+    document.getElementById(x).classList.add("hidden");
+  });
+  document.getElementById(id).classList.remove("hidden");
+}
+function rand(min,max){
+  return Math.floor(Math.random()*(max-min+1))+min;
+}
+</script>
+
+</body>
+</html>
